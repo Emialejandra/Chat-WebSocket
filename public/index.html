@@ -9,13 +9,15 @@
     .container { max-width: 1000px; margin: auto; padding: 20px; }
     .grid { display: grid; grid-template-columns: 1fr 2fr; gap: 20px; }
     .card { background: #111827; border-radius: 14px; padding: 18px; border: 1px solid #334155; }
-    input, select, button { width: 100%; padding: 12px; margin: 6px 0; border-radius: 8px; border: 0; }
+    input, select, button { width: 100%; padding: 12px; margin: 6px 0; border-radius: 8px; border: 0; box-sizing: border-box; }
     button { background: #38bdf8; color: #082f49; font-weight: bold; cursor: pointer; }
     ul { list-style: none; padding: 0; }
     li { padding: 8px; border-bottom: 1px solid #334155; }
     .msg { background: #1e293b; margin: 8px 0; padding: 10px; border-radius: 10px; }
     .system { color: #facc15; font-style: italic; }
     .private { border-left: 4px solid #f472b6; }
+    .badge-sala { background: #10b981; color: white; padding: 2px 6px; border-radius: 4px; font-size: 11px; float: right; }
+    .sala-activa { color: #38bdf8; font-weight: bold; }
   </style>
 </head>
 <body>
@@ -31,17 +33,27 @@
 
     <div class="grid" id="chat" style="display:none">
       <div class="card">
-        <h2>Usuarios conectados</h2>
+        <h2>Tu Sala Activa: <span id="lblSala" class="sala-activa">general</span></h2>
+        <label for="selectorSalas">Cambiar de sala:</label>
+        <select id="selectorSalas" onchange="cambiarDeSala()">
+          <option value="general">General</option>
+          <option value="soporte">Soporte</option>
+          <option value="juegos">Juegos</option>
+        </select>
+
+        <hr style="border-color: #334155; margin: 20px 0;">
+
+        <h2>Usuarios en el chat</h2>
         <ul id="usuarios"></ul>
       </div>
 
       <div class="card">
-        <h2>Mensajes</h2>
-        <div id="mensajes"></div>
+        <h2>Mensajes de la Sala</h2>
+        <div id="mensajes" style="height: 250px; overflow-y: auto; border: 1px solid #334155; padding: 10px; border-radius: 8px; margin-bottom: 10px;"></div>
 
-        <h3>Mensaje global</h3>
-        <input id="mensaje" placeholder="Escribe un mensaje para todos" />
-        <button onclick="enviarGlobal()">Enviar a todos</button>
+        <h3>Enviar mensaje a la sala</h3>
+        <input id="mensaje" placeholder="Escribe un mensaje para la sala actual" />
+        <button onclick="enviarGlobal()">Enviar a la sala</button>
 
         <h3>Mensaje privado</h3>
         <select id="destino"></select>
@@ -55,6 +67,7 @@
   <script>
     const socket = io();
     let miNombre = "";
+    let salaActual = "general";
 
     function registrar() {
       miNombre = document.getElementById("nombre").value.trim();
@@ -66,6 +79,17 @@
       socket.emit("registrarUsuario", miNombre);
       document.getElementById("registro").style.display = "none";
       document.getElementById("chat").style.display = "grid";
+    }
+
+    function cambiarDeSala() {
+      const nuevaSala = document.getElementById("selectorSalas").value;
+      salaActual = nuevaSala;
+      document.getElementById("lblSala").textContent = nuevaSala;
+      
+      // Limpiar la pantalla de mensajes antiguos para simular entrada a una sala fresca
+      document.getElementById("mensajes").innerHTML = "";
+      
+      socket.emit("cambiarSala", nuevaSala);
     }
 
     function enviarGlobal() {
@@ -105,20 +129,20 @@
 
       usuarios.forEach((usuario) => {
         const li = document.createElement("li");
-        li.textContent = `${usuario.nombre} (${usuario.id})`;
+        li.innerHTML = `${usuario.nombre} <span class="badge-sala">${usuario.sala}</span>`;
         lista.appendChild(li);
 
-        if (usuario.nombre !== miNombre) {
+        if (usuario.id !== socket.id) {
           const option = document.createElement("option");
           option.value = usuario.id;
-          option.textContent = usuario.nombre;
+          option.textContent = `${usuario.nombre} (${usuario.sala})`;
           destino.appendChild(option);
         }
       });
     });
 
     socket.on("mensajeGlobal", (data) => {
-      agregarMensaje(`${data.hora} - ${data.usuario}: ${data.mensaje}`);
+      agregarMensaje(`${data.hora} - [${data.sala.toUpperCase()}] ${data.usuario}: ${data.mensaje}`);
     });
 
     socket.on("mensajePrivado", (data) => {
